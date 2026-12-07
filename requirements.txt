@@ -6,3 +6,4 @@ tqdm
 jupyter
 ultralytics
 sahi
+pycocotools
