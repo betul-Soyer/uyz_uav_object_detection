@@ -1,4 +1,10 @@
-"""YOLOv8s eğitimi (Ultralytics). Örnek: python src\\egit_yolo.py --veri visdrone --epoch 1 --ad deneme"""
+"""YOLOv8s eğitimi (Ultralytics).
+
+Örnekler:
+  python src\\egit_yolo.py --veri visdrone --epoch 100
+  python src\\egit_yolo.py --veri visdrone --devam      (yarıda kalan eğitimi sürdür)
+  python src\\egit_yolo.py --veri uavdt --epoch 50 --patience 0 --ad uavdt_yolov8s_640_e50
+"""
 
 import argparse
 from pathlib import Path
@@ -9,26 +15,37 @@ from ultralytics import YOLO
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--veri", required=True, choices=["visdrone", "uavdt"])
-    p.add_argument("--epoch", type=int, default=50)
+    p.add_argument("--epoch", type=int, default=100)
     p.add_argument("--imgsz", type=int, default=640)
     p.add_argument("--batch", type=int, default=8)
+    p.add_argument("--workers", type=int, default=2, help="Veri yükleyici işlem sayısı (RAM'e göre)")
+    p.add_argument("--patience", type=int, default=20, help="Erken durdurma sabrı; 0 = kapalı")
     p.add_argument("--ad", default=None, help="Çıktı klasörünün adı (runs/yolo/<ad>)")
+    p.add_argument("--devam", action="store_true", help="Yarıda kalan eğitimi last.pt'den sürdür")
     a = p.parse_args()
 
-    veri_yaml = Path("data/yolo") / a.veri / "veri.yaml"
+    proje = Path("runs/yolo").resolve()
+    ad = a.ad or f"{a.veri}_yolov8s_{a.imgsz}"
+
+    if a.devam:
+        son = proje / ad / "weights" / "last.pt"
+        print("Eğitim kaldığı yerden sürdürülüyor:", son)
+        YOLO(str(son)).train(resume=True, workers=a.workers)
+        return
+
     model = YOLO("yolov8s.pt")          # COCO'da önceden eğitilmiş ağırlıklarla başla
     model.train(
-        data=str(veri_yaml),
+        data=str(Path("data/yolo") / a.veri / "veri.yaml"),
         epochs=a.epoch,
         imgsz=a.imgsz,
         batch=a.batch,
-        workers=4,
+        workers=a.workers,
         seed=42,                        # tekrarlanabilirlik için sabit tohum
         deterministic=True,
-        patience=20,                    # 20 epoch iyileşme olmazsa erken dur
+        patience=a.patience,            # bu kadar epoch iyileşme olmazsa erken dur
         amp=True,                       # karışık hassasiyet: daha az bellek, daha hızlı
-        project=str(Path("runs/yolo").resolve()),
-        name=a.ad or f"{a.veri}_yolov8s_{a.imgsz}",
+        project=str(proje),
+        name=ad,
         exist_ok=True,
         plots=True,
     )
