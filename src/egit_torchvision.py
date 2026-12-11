@@ -33,6 +33,7 @@ from torchvision.models.detection import (
 from torchvision.models.detection import _utils as det_utils
 from torchvision.models.detection.faster_rcnn import FastRCNNPredictor
 from torchvision.models.detection.ssd import SSDClassificationHead
+from torchvision.ops import box_iou
 from tqdm import tqdm
 
 from degerlendir import GUVEN_ESIGI, MAKS_TESPIT, coco_degerlendir, sonuclari_kaydet
@@ -43,8 +44,9 @@ AYARLAR = {
     "frcnn": {"batch": 2, "lr": 0.0025, "momentum": 0.9, "weight_decay": 1e-4, "epoch": 12,
               "adimlar": (8, 11)},
     # torchvision referansı: lr 0.002, momentum 0.9, weight decay 5e-4
-    "ssd": {"batch": 16, "lr": 0.002, "momentum": 0.9, "weight_decay": 5e-4, "epoch": 60,
-            "adimlar": (40, 55)},
+    # COCO ağırlıklarından ince ayar + donanım süresi sınırı nedeniyle 24 epoch (raporda belirtilecek)
+    "ssd": {"batch": 16, "lr": 0.002, "momentum": 0.9, "weight_decay": 5e-4, "epoch": 24,
+            "adimlar": (16, 22)},
 }
 
 
@@ -101,6 +103,15 @@ def sinif_adlari(veri):
     return [adlar[i] for i in sorted(adlar)]
 
 
+def parcali_iou(kutular1, kutular2, parca=64):
+    """box_iou'nun bellek dostu hâli: gerçek kutuları 64'lük parçalar hâlinde işler.
+    VisDrone'da bazı görüntülerde ~900 kutu var; bunların ~250.000 çapa ile IoU'su tek seferde
+    hesaplanınca ara tensörler 6 GB GPU belleğini aşıyor (CUDA out of memory). Sonuç aynıdır."""
+    if len(kutular1) <= parca:
+        return box_iou(kutular1, kutular2)
+    return torch.cat([box_iou(kutular1[i:i + parca], kutular2) for i in range(0, len(kutular1), parca)])
+
+
 def model_olustur(ad, sinif_sayisi, veri):
     """COCO ön eğitimli modeli alır, çıkış katmanını (sinif_sayisi + arka plan) için yeniden kurar."""
     maks = MAKS_TESPIT[veri]
@@ -109,6 +120,7 @@ def model_olustur(ad, sinif_sayisi, veri):
                                         box_score_thresh=GUVEN_ESIGI, box_detections_per_img=maks)
         giris = model.roi_heads.box_predictor.cls_score.in_features      # 1024
         model.roi_heads.box_predictor = FastRCNNPredictor(giris, sinif_sayisi + 1)
+        model.rpn.box_similarity = parcali_iou      # bellek taşmasını önler (yukarıdaki açıklama)
     elif ad == "ssd":
         model = ssd300_vgg16(weights=SSD300_VGG16_Weights.COCO_V1)
         kanallar = det_utils.retrieve_out_channels(model.backbone, (300, 300))
