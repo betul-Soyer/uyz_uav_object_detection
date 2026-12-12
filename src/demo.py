@@ -12,7 +12,7 @@ from pathlib import Path
 
 import torch
 import yaml
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 
 ESIK = 0.3                                       # çizim için güven eşiği
 AGIRLIK = {
@@ -66,13 +66,21 @@ def tahmin_et(model_ad, veri, yol, cihaz):
     return [(*b, s, int(l) - 1) for b, s, l in zip(c["boxes"].tolist(), c["scores"].tolist(), c["labels"].tolist()) if s >= ESIK], sure
 
 
+def yazi_tipi(boy):
+    try:
+        return ImageFont.load_default(size=boy)      # Pillow ≥ 10.1
+    except TypeError:
+        return ImageFont.load_default()
+
+
 def ciz(img, tahminler, adlar, renk):
     img = img.copy()
     d = ImageDraw.Draw(img)
     kalin = max(2, img.width // 700)
+    font = yazi_tipi(max(12, img.width // 110))
     for x1, y1, x2, y2, s, c in tahminler:
         d.rectangle([x1, y1, x2, y2], outline=renk, width=kalin)
-        d.text((x1 + 2, max(0, y1 - 12)), f"{adlar[c]} {s:.2f}", fill=renk)
+        d.text((x1 + 2, max(0, y1 - font.size - 2) if hasattr(font, "size") else max(0, y1 - 12)), f"{adlar[c]} {s:.2f}", fill=renk, font=font)
     return img
 
 
@@ -94,7 +102,12 @@ def main():
         tahminler, sure = tahmin_et(m, a.veri, yol, cihaz)
         print(f"{AD[m]:20s} {len(tahminler):4d} tespit (güven ≥ {ESIK})  {sure * 1000:7.1f} ms")
         panel = ciz(img, tahminler, adlar, RENK[m])
-        ImageDraw.Draw(panel).text((10, 10), f"{AD[m]}: {len(tahminler)} tespit", fill=(255, 255, 255))
+        d = ImageDraw.Draw(panel)
+        baslik_font = yazi_tipi(max(20, img.width // 35))
+        metin = f"{AD[m]}: {len(tahminler)} tespit"
+        x0, y0, x1, y1 = d.textbbox((12, 12), metin, font=baslik_font)
+        d.rectangle([x0 - 8, y0 - 6, x1 + 8, y1 + 6], fill=(20, 33, 61))
+        d.text((12, 12), metin, fill=(255, 255, 255), font=baslik_font)
         paneller.append(panel)
 
     sutun = 2 if len(paneller) > 1 else 1
