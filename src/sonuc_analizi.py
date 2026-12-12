@@ -1,4 +1,7 @@
-"""Sonuç tabloları ve grafikleri: reports/sonuclar/*.json ve reports/egitim_egrileri/*.csv dosyalarından.
+"""Sonuç tabloları ve grafikleri: reports/sonuclar_yoksay/*.json ve reports/egitim_egrileri/*.csv dosyalarından.
+
+Ana protokol, yok sayılacak bölgelerin hesaba katıldığı değerlendirmedir (src/yoksay_bolgeleri.py).
+O klasör yoksa reports/sonuclar/ kullanılır.
 
 Çıktılar:
   reports/sonuc_tablolari.md                  – test, val (literatür) ve sınıf bazında AP tabloları
@@ -18,7 +21,7 @@ import matplotlib.pyplot as plt
 import pandas as pd
 from matplotlib.ticker import MaxNLocator
 
-SONUC = Path("reports/sonuclar")
+SONUC = Path("reports/sonuclar_yoksay") if Path("reports/sonuclar_yoksay").exists() else Path("reports/sonuclar")
 EGRI = Path("reports/egitim_egrileri")
 SEKIL = Path("reports/figures")
 
@@ -50,7 +53,7 @@ def yuzde(x):
 
 # --------------------------------------------------------------------------- tablolar
 def tablolar():
-    md = ["# Sonuç tabloları (COCO metrikleri, %)\n"]
+    md = [f"# Sonuç tabloları (COCO metrikleri, %) — kaynak: {SONUC.as_posix()}\n"]
     for veri in ["visdrone", "uavdt"]:
         md.append(f"## {VERI_AD[veri]} {TEST_BOLUM[veri]}\n")
         md.append("| Model | " + " | ".join(METRIKLER) + " | FPS |")
