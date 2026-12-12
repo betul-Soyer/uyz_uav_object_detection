@@ -1,0 +1,16 @@
+{
+  "model": "ssd",
+  "veri": "visdrone",
+  "epoch": 24,
+  "batch": 16,
+  "lr": 0.002,
+  "momentum": 0.9,
+  "weight_decay": 0.0005,
+  "adimlar": [
+    16,
+    22
+  ],
+  "seed": 42,
+  "workers": 2,
+  "egitim_goruntu": 6471
+}
